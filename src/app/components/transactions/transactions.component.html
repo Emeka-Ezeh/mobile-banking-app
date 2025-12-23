@@ -1,0 +1,178 @@
+<div class="transactions-container">
+  <!-- Header -->
+  <div class="transactions-header">
+    <button mat-icon-button class="back-button" [routerLink]="['/dashboard']">
+      <span class="material-icons">arrow_back</span>
+    </button>
+    <h2>Transactions</h2>
+    <button mat-icon-button class="export-button" (click)="exportTransactions()">
+      <span class="material-icons">download</span>
+    </button>
+  </div>
+
+  <!-- Statistics -->
+  <div class="statistics-grid">
+    <mat-card class="stat-card">
+      <mat-card-content>
+        <div class="stat-icon income">
+          <span class="material-icons">trending_up</span>
+        </div>
+        <div class="stat-info">
+          <div class="stat-label">Income</div>
+          <div class="stat-value">${{ stats.totalIncome.toLocaleString('en-US', { minimumFractionDigits: 2 }) }}</div>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card class="stat-card">
+      <mat-card-content>
+        <div class="stat-icon expense">
+          <span class="material-icons">trending_down</span>
+        </div>
+        <div class="stat-info">
+          <div class="stat-label">Expenses</div>
+          <div class="stat-value">${{ stats.totalExpenses.toLocaleString('en-US', { minimumFractionDigits: 2 }) }}</div>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card class="stat-card">
+      <mat-card-content>
+        <div class="stat-icon balance">
+          <span class="material-icons">account_balance</span>
+        </div>
+        <div class="stat-info">
+          <div class="stat-label">Balance</div>
+          <div class="stat-value">${{ stats.balance.toLocaleString('en-US', { minimumFractionDigits: 2 }) }}</div>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  <!-- Filters -->
+  <mat-card class="filters-card">
+    <mat-card-content>
+      <!-- Search -->
+      <div class="search-section">
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Search transactions</mat-label>
+          <input
+            matInput
+            [(ngModel)]="searchTerm"
+            (ngModelChange)="applyFilters()"
+            placeholder="Search by name or description"
+          />
+          <mat-icon matSuffix>search</mat-icon>
+        </mat-form-field>
+      </div>
+
+      <!-- Filter Tabs -->
+      <mat-tab-group [(selectedIndex)]="selectedFilter" (selectedIndexChange)="applyFilters()">
+        <mat-tab *ngFor="let filter of filters" [label]="filter.label"></mat-tab>
+      </mat-tab-group>
+
+      <!-- Advanced Filters -->
+      <div class="advanced-filters">
+        <div class="filter-row">
+          <mat-form-field appearance="outline" class="filter-field">
+            <mat-label>Category</mat-label>
+            <mat-select [(ngModel)]="selectedCategory" (selectionChange)="applyFilters()">
+              <mat-option *ngFor="let category of categories" [value]="category.value">
+                {{ category.label }}
+              </mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="filter-field">
+            <mat-label>From Date</mat-label>
+            <input
+              matInput
+              [matDatepicker]="startPicker"
+              [(ngModel)]="startDate"
+              (dateChange)="applyFilters()"
+            />
+            <mat-datepicker-toggle matSuffix [for]="startPicker"></mat-datepicker-toggle>
+            <mat-datepicker #startPicker></mat-datepicker>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="filter-field">
+            <mat-label>To Date</mat-label>
+            <input
+              matInput
+              [matDatepicker]="endPicker"
+              [(ngModel)]="endDate"
+              (dateChange)="applyFilters()"
+            />
+            <mat-datepicker-toggle matSuffix [for]="endPicker"></mat-datepicker-toggle>
+            <mat-datepicker #endPicker></mat-datepicker>
+          </mat-form-field>
+        </div>
+
+        <div class="filter-actions">
+          <button mat-stroked-button (click)="clearFilters()">
+            <span class="material-icons">clear_all</span>
+            Clear Filters
+          </button>
+          <span class="filter-count">{{ filteredTransactions.length }} transactions found</span>
+        </div>
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <!-- Transactions List -->
+  <div class="transactions-list">
+    <div *ngIf="isLoading" class="loading-container">
+      <mat-spinner diameter="40"></mat-spinner>
+      <p>Loading transactions...</p>
+    </div>
+
+    <div *ngIf="!isLoading && filteredTransactions.length === 0" class="empty-state">
+      <div class="empty-icon">
+        <span class="material-icons">receipt</span>
+      </div>
+      <h3>No transactions found</h3>
+      <p>Try adjusting your filters or make a transaction</p>
+      <button mat-raised-button color="primary" [routerLink]="['/transfer']">
+        <span class="material-icons">send</span>
+        Make a Transfer
+      </button>
+    </div>
+
+    <div *ngIf="!isLoading && filteredTransactions.length > 0" class="transactions-group">
+      <div *ngFor="let transaction of filteredTransactions" class="transaction-item">
+        <div class="transaction-icon" [style.background]="getStatusColor(transaction.status) + '20'">
+          <span class="material-icons" [style.color]="getStatusColor(transaction.status)">
+            {{ getCategoryIcon(transaction.category) }}
+          </span>
+        </div>
+
+        <div class="transaction-details">
+          <div class="transaction-header">
+            <div class="transaction-name">{{ transaction.name }}</div>
+            <div class="transaction-amount" [class.expense]="transaction.amount < 0" [class.income]="transaction.amount > 0">
+              {{ transaction.amount > 0 ? '+' : '' }}${{ Math.abs(transaction.amount).toFixed(2) }}
+            </div>
+          </div>
+
+          <div class="transaction-meta">
+            <div class="transaction-info">
+              <span class="transaction-date">{{ formatDate(transaction.date) }}</span>
+              <span class="transaction-category">{{ transaction.category | titlecase }}</span>
+              <span class="transaction-status" [style.color]="getStatusColor(transaction.status)">
+                {{ transaction.status }}
+              </span>
+            </div>
+
+            <div *ngIf="transaction.description" class="transaction-description">
+              {{ transaction.description }}
+            </div>
+          </div>
+        </div>
+
+        <button mat-icon-button class="transaction-menu">
+          <span class="material-icons">more_vert</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
